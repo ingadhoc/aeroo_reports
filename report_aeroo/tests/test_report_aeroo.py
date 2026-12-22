@@ -22,6 +22,13 @@ class TestReportAeroo(TransactionCase):
     # a blank page carries no text to read back, so each page is identified by its size
     PAGES = [(300, 400), (301, 401), (302, 402), (303, 403)]
 
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # One lang everywhere: setLang with another lang assigns env.context, read-only in 19.0
+        cls.env.user.lang = "en_US"
+        cls.env.company.partner_id.lang = "en_US"
+
     def _create_report(self, **vals):
         return self.env["ir.actions.report"].create(
             {
@@ -40,7 +47,7 @@ class TestReportAeroo(TransactionCase):
 
     def _render(self, report):
         reports = report.with_context(report_name=report.report_name, lang="en_US")
-        partner = self.env["res.partner"].create([{"name": "Aeroo A"}])
+        partner = self.env["res.partner"].create([{"name": "Aeroo A", "lang": "en_US"}])
         # genshi (third party) emits DeprecationWarning on Python 3.14
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", DeprecationWarning)
@@ -109,7 +116,9 @@ class TestReportAeroo(TransactionCase):
         """Environments are shared by context within a transaction: a second render
         must not reuse the environment the first one wrote its attributes on."""
         report = self._create_report()
-        partners = self.env["res.partner"].create([{"name": "Aeroo A"}, {"name": "Aeroo B"}])
+        partners = self.env["res.partner"].create(
+            [{"name": "Aeroo A", "lang": "en_US"}, {"name": "Aeroo B", "lang": "en_US"}]
+        )
         reports = report.with_context(report_name=report.report_name, lang="en_US")
         # genshi (third party) emits DeprecationWarning on Python 3.14
         with warnings.catch_warnings():
@@ -136,7 +145,7 @@ class TestReportAeroo(TransactionCase):
                     copies=2,
                     copies_intercalate=intercalate,
                 )
-                partner = self.env["res.partner"].create([{"name": "Aeroo A"}])
+                partner = self.env["res.partner"].create([{"name": "Aeroo A", "lang": "en_US"}])
                 content, ext = self._render_pdf(report, partner, [self._pdf([first, second])])
                 self.assertEqual(ext, "pdf")
                 self.assertEqual(self._pages(content), expected)
@@ -148,7 +157,9 @@ class TestReportAeroo(TransactionCase):
             out_format=self.env.ref("report_aeroo.report_mimetypes_pdf_odt").id,
             process_sep=True,
         )
-        partners = self.env["res.partner"].create([{"name": "Aeroo A"}, {"name": "Aeroo B"}])
+        partners = self.env["res.partner"].create(
+            [{"name": "Aeroo A", "lang": "en_US"}, {"name": "Aeroo B", "lang": "en_US"}]
+        )
         content, ext = self._render_pdf(report, partners, [self._pdf(self.PAGES[:2]), self._pdf(self.PAGES[2:])])
         self.assertEqual(ext, "pdf")
         self.assertEqual(self._pages(content), self.PAGES)
